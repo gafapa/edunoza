@@ -39,6 +39,14 @@ test("audit fails closed on registry errors, timeouts and incomplete reports", (
   }
 });
 
+test("audit names a registry timeout instead of reporting invalid JSON", () => {
+  const timeout = Object.assign(new Error("spawnSync node ETIMEDOUT"), { code: "ETIMEDOUT" });
+  const outcome = auditResult({ status: null, signal: "SIGTERM", error: timeout, stdout: "" });
+  assert.equal(outcome.exitCode, 1);
+  assert.match(outcome.output, /did not answer within 420 s/);
+  assert.doesNotMatch(outcome.output, /valid JSON/);
+});
+
 test("audit accepts a complete clean report and rejects an unreviewed advisory", () => {
   const report = { auditReportVersion: 2, vulnerabilities: {}, metadata: { vulnerabilities: { total: 0 } } };
   assert.equal(auditResult({ status: 0, stdout: JSON.stringify(report) }).exitCode, 0);

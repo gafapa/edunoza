@@ -9,11 +9,20 @@ if (!npmCliPath) {
   process.exit(1);
 }
 
+// The registry's audit endpoint can take minutes to answer; a short limit turned slow answers
+// into failures that looked like broken reports. NPM_AUDIT_TIMEOUT_MS overrides the default.
+const timeoutMs = Number(process.env.NPM_AUDIT_TIMEOUT_MS) > 0 ? Number(process.env.NPM_AUDIT_TIMEOUT_MS) : 420_000;
+
 const result = spawnSync(process.execPath, [npmCliPath, "audit", "--json"], {
   cwd: process.cwd(),
   encoding: "utf8",
-  timeout: 60_000
+  timeout: timeoutMs
 });
+
+if (result.error?.code === "ETIMEDOUT" || result.signal) {
+  process.stderr.write(`npm audit did not answer within ${Math.round(timeoutMs / 1000)} s. The registry may be slow; retry later or raise NPM_AUDIT_TIMEOUT_MS.\n`);
+  process.exit(1);
+}
 
 let report;
 try {
